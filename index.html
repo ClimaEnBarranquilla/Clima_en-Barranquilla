@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Clima en mi ubicación</title>
+  <style>
+    body{display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#eef2f7;font-family:sans-serif}
+    .card{width:min(500px,95vw);background:white;padding:20px;border-radius:12px;box-shadow:0 8px 24px rgba(20,30,60,0.1)}
+    h1{margin:0 0 12px;font-size:1.4rem}
+    .temp{font-size:2rem;margin:10px 0}
+    .alerta{margin-top:15px;padding:10px;border-radius:8px;display:none}
+    .alerta.activa{display:block;background:#fee2e2;color:#b91c1c;font-weight:bold}
+    button{margin-top:10px;padding:8px 12px;border:none;border-radius:6px;background:#2563eb;color:white;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Clima actual</h1>
+    <div id="status">Espera...</div>
+    <div class="temp" id="temp">— °C</div>
+    <div id="wind">Viento: — m/s</div>
+    <div id="desc">Condición: —</div>
+    <div id="alerta" class="alerta"></div>
+    <button id="btnUbicacion">Usar mi ubicación</button>
+  </div>
+
+<script>
+async function getWeather(lat, lon){
+  try{
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto`;
+    const res = await fetch(url);
+    if(!res.ok) throw new Error("Error en la API");
+    const data = await res.json();
+    const cw = data.current_weather;
+
+    document.getElementById("temp").textContent = `${cw.temperature} °C`;
+    document.getElementById("wind").textContent = `Viento: ${cw.windspeed} m/s`;
+    document.getElementById("desc").textContent = `Código: ${cw.weathercode}`;
+
+    // Alerta de tormenta
+    const alerta = document.getElementById("alerta");
+    if(cw.windspeed > 12 || [95,96,99].includes(cw.weathercode)){
+      alerta.textContent = "⚠️ Posible tormenta detectada en la zona";
+      alerta.classList.add("activa");
+    }else{
+      alerta.textContent = "";
+      alerta.classList.remove("activa");
+    }
+
+    document.getElementById("status").textContent = "Datos actualizados ✔";
+  }catch(err){
+    document.getElementById("status").textContent = "Error: " + err.message;
+  }
+}
+
+// Clima por defecto en Barranquilla
+getWeather(10.9639, -74.7964);
+
+// Botón: usar mi ubicación
+document.getElementById("btnUbicacion").addEventListener("click", ()=>{
+  if(!navigator.geolocation){
+    document.getElementById("status").textContent = "Tu navegador no soporta geolocalización";
+    return;
+  }
+  document.getElementById("status").textContent = "Solicitando ubicación...";
+  navigator.geolocation.getCurrentPosition(
+    (pos)=>{
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      document.getElementById("status").textContent = `Ubicación detectada: ${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      getWeather(lat, lon);
+    },
+    (err)=>{
+      document.getElementById("status").textContent = "No se pudo obtener ubicación: " + err.message;
+    },
+    {enableHighAccuracy:true, timeout:10000}
+  );
+});
+</script>
+</body>
+</html>
